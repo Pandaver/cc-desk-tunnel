@@ -17,6 +17,10 @@ export class NativeInput {
     this.emit = emit;
   }
 
+  get readyForTurn() {
+    return this.accepting && !this.outstanding.size;
+  }
+
   assertWritable() {
     if (!this.accepting) throw new DomainError('run_finishing', phrase('service:run.finishing'));
     if (this.outstanding.size >= 32)

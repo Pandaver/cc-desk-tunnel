@@ -167,9 +167,15 @@ test('fatal and older native results seal the input while reporting uncertain de
 test('a turn that leaves background tasks running keeps the input open for the turn they start', () => {
   const { input } = fixture();
   assert.equal(input.endTurn(result([]), true), false);
-  input.assertWritable();
+  assert.ok(input.readyForTurn);
+  const queued = randomUUID();
+  input.submit(queued, 'next turn');
+  assert.equal(input.readyForTurn, false);
+  input.observe(result([queued]));
+  assert.ok(input.readyForTurn);
   assert.equal(input.endTurn({ ...result([]), is_error: true } as SDKResultMessage, true), true);
   assert.throws(() => input.assertWritable());
+  assert.equal(input.readyForTurn, false);
   const idle = fixture().input;
   assert.equal(idle.endTurn(result([])), true);
 });

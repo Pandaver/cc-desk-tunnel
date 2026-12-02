@@ -573,6 +573,8 @@ export async function runClaude(
         clearTimeout(settle);
         if (idle && !background)
           settle = setTimeout(() => {
+            // A user input may have started another turn before the CLI announces it.
+            if (!run.input.readyForTurn) return;
             settled = true;
             run.input.close();
             running.close();
