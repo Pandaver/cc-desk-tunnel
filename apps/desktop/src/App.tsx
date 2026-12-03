@@ -127,6 +127,7 @@ function latest<T extends EventPayload['type']>(events: SessionEvent[], type: T)
     { type: T }
   > | null;
 }
+const SERVICE = /^\s*\[service\]\s*/i;
 // Which menu is open. Its items are built while rendering, so they follow the state as it changes.
 type OpenMenu = MenuPosition &
   (
@@ -494,6 +495,20 @@ export function App({
   );
   const capabilities = latest(events, 'native.capabilities') ?? state.capabilities;
   const tasks = useMemo(() => tasksOf(events.map((event) => event.payload)), [events]);
+  // The background tasks alive in the run, as it last listed them.
+  const backgroundTasks = useMemo(() => {
+    const last = events.findLast(
+      (event) => event.payload.type === 'native.tasks' && event.runId === selected?.activeRun?.id,
+    )?.payload;
+    return last?.type === 'native.tasks' ? last.tasks : [];
+  }, [events, selected?.activeRun?.id]);
+  // A command Claude marks as a service runs until it is stopped (see `sessionPrompt`): it is shown by the message
+  // box, not among the tasks the run waits for.
+  const services = backgroundTasks.flatMap((task) =>
+    task.kind === 'local_bash' && SERVICE.test(task.description)
+      ? [{ id: task.id, name: task.description.replace(SERVICE, '') }]
+      : [],
+  );
   const metrics = latest(events, 'native.metrics');
   const canCompact = !!latest(events, 'native.context')?.persisted;
   // A chat run holds the CLI's state while it goes; a terminal holds only its own session.
@@ -897,6 +912,16 @@ export function App({
     const { id: sessionId, activeRun } = selected;
     void act(async () => {
       await client.request({ type: 'run.cancel', sessionId, runId: activeRun.id });
+    });
+  }
+  function stopTask(taskId: string) {
+    void act(async () => {
+      await client.request({
+        type: 'run.task.stop',
+        sessionId: selected!.id,
+        runId: selected!.activeRun!.id,
+        taskId,
+      });
     });
   }
   function disconnect() {
@@ -2228,16 +2253,9 @@ export function App({
                       void fork(selected!, { id, text });
                     }
               }
-              stopTask={(taskId) => {
-                void act(async () => {
-                  await client.request({
-                    type: 'run.task.stop',
-                    sessionId: selected!.id,
-                    runId: selected!.activeRun!.id,
-                    taskId,
-                  });
-                });
-              }}
+              tasks={backgroundTasks.filter((task) => !services.some(({ id }) => id === task.id))}
+              services={services.length}
+              stopTask={stopTask}
               backgroundTask={(toolId) => {
                 void act(async () => {
                   await client.request({
@@ -2432,6 +2450,8 @@ export function App({
                 metrics={metrics}
                 quota={quota}
                 tasks={tasks}
+                services={services}
+                stopTask={stopTask}
                 send={(text) => {
                   void send(text);
                 }}

@@ -36,6 +36,7 @@ test('a run tells what it is doing, background tasks tell they are alive, and th
   const tasks = [
     { id: 'a1', kind: 'local_agent', description: '核对全部用例' },
     { id: 'b1', kind: 'local_bash', description: '等待渲染结束' },
+    { id: 's1', kind: 'local_bash', description: '[service] 开发服务 5173' },
   ];
   const event = (session: Session, sequence: number, seconds: number, payload: unknown) => ({
     sessionId: session.id,
@@ -159,6 +160,9 @@ test('a run tells what it is doing, background tasks tell they are alive, and th
   const items = page.locator('.background-tasks').getByRole('listitem');
   await expect(items.nth(0)).toContainText(/已等待 3 分 \d+ 秒/);
   await expect(items.nth(1)).toContainText(/已等待 3 分 \d+ 秒$|已等待 3 分 \d+ 秒结束/);
+  // A service is not waited for: it is shown by the message box, without its mark.
+  await expect(items).toHaveCount(2);
+  await expect(page.locator('.composer-context .service')).toHaveText('开发服务 5173');
   // What a task says of itself comes as it is said and is shown as text, whatever it holds.
   const progress = (payload: object) =>
     send({

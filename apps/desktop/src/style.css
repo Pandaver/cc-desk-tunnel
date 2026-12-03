@@ -2707,6 +2707,7 @@ details[open] > summary > .fold-chevron {
 }
 .composer-context {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   max-width: 820px;
   margin: 0 auto 8px;
@@ -2714,6 +2715,22 @@ details[open] > summary > .fold-chevron {
 }
 .composer-context .chip {
   min-width: 0;
+}
+.chip.service {
+  padding-right: 4px;
+}
+.chip.service .icon-button {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+}
+.chip.service .icon-button svg {
+  width: 9px;
+  height: 9px;
+  fill: currentColor;
+}
+.chip.service .icon-button:hover:not(:disabled) {
+  color: var(--danger);
 }
 .composer {
   position: relative;

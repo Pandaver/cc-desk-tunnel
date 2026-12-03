@@ -83,6 +83,8 @@ export default function Composer({
   metrics,
   quota,
   tasks,
+  services,
+  stopTask,
   openAccount,
   send,
   resume,
@@ -118,6 +120,9 @@ export default function Composer({
   quota: AccountQuota | null;
   // Claude Code's task list as the session's events leave it.
   tasks: Task[];
+  // The commands of the run that Claude marked as services, by what they serve, and how one is ended.
+  services: { id: string; name: string }[];
+  stopTask: (taskId: string) => void;
   openAccount: () => void;
   // Sends the draft, or the text given instead of it.
   send: (text?: string) => void;
@@ -330,6 +335,23 @@ export default function Composer({
             <span>{branch}</span>
           </span>
         )}
+        {services.map((service) => (
+          <span
+            key={service.id}
+            className="chip quiet service"
+            title={`${service.name}\n${t('session:background.locked')}`}
+          >
+            <span className={`running-dot${connected ? ' breathing' : ''}`} />
+            <span>{service.name}</span>
+            <IconButton
+              title={t('session:background.end')}
+              disabled={!connected || !ownsRun || busy}
+              onClick={() => stopTask(service.id)}
+            >
+              <Square />
+            </IconButton>
+          </span>
+        ))}
       </div>
       <form
         className={`composer ${dropping ? 'dropping' : ''}`}

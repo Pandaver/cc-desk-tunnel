@@ -34,7 +34,7 @@ import {
   Timer,
 } from 'lucide-react';
 import { isWindowsPath } from '@cc-desk-tunnel/protocol';
-import type { PlanMode, Session, SessionEvent } from '@cc-desk-tunnel/protocol';
+import type { EventPayload, PlanMode, Session, SessionEvent } from '@cc-desk-tunnel/protocol';
 import { localeOf, type T, useT } from './i18n.ts';
 import { fileName, pieces } from './attachments.ts';
 import { describe, duration, summarize } from './activity.ts';
@@ -843,6 +843,8 @@ export default function Conversation({
   loadEarlier,
   replyApproval,
   holdApproval,
+  tasks,
+  services,
   stopTask,
   backgroundTask,
   stop,
@@ -870,6 +872,10 @@ export default function Conversation({
   suggest?: (text: string) => void;
   moreExamples?: () => void;
   findRequest: number;
+  // The background tasks of the run that it waits for, and how many services run beside them, shown by the
+  // message box.
+  tasks: Extract<EventPayload, { type: 'native.tasks' }>['tasks'];
+  services: number;
   // Ends one background task of the run, or the run with all of them.
   stopTask: (taskId: string) => void;
   // Sends the foreground task a call waits on to the background.
@@ -913,12 +919,6 @@ export default function Conversation({
       )?.createdAt ?? '',
     ) || clock.now();
   const background = session?.activeRun?.waiting === 'background';
-  const tasks = useMemo(() => {
-    const last = events.findLast(
-      (event) => event.payload.type === 'native.tasks' && event.runId === session?.activeRun?.id,
-    )?.payload;
-    return last?.type === 'native.tasks' ? last.tasks : [];
-  }, [events, session?.activeRun?.id]);
   const [findOpen, setFindOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [loadError, setLoadError] = useState('');
@@ -1421,7 +1421,7 @@ export default function Conversation({
                 />
               ))}
             </LinkPlace.Provider>
-            {session.activeRun && background && (
+            {session.activeRun && background && (tasks.length > 0 || !services) && (
               <div className="background-tasks">
                 <div className="run-indicator" role="status">
                   <span className={`running-dot${connected ? ' breathing' : ''}`} />
@@ -1457,7 +1457,8 @@ export default function Conversation({
                     </li>
                   ))}
                 </ul>
-                {tasks.length !== 1 && (
+                {/* Ending them all ends the run, and the services with it. */}
+                {tasks.length !== 1 && !services && (
                   <button
                     type="button"
                     className="button"
