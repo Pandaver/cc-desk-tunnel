@@ -516,7 +516,7 @@ export default function Composer({
               <Play />
             </IconButton>
           ) : (
-            (!session.activeRun || native) && (
+            (!session.activeRun || native || running) && (
               <button
                 type="submit"
                 className="icon-button send-button"
