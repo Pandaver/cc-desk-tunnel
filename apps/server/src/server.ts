@@ -911,14 +911,16 @@ export function createProxyServer(options: ServerOptions) {
         effort: session.effort,
         input: run.input!,
         controls: run.controls,
-        waiting: (background, servicesOnly) =>
+        waiting: (background, servicesOnly) => {
           emit(run, {
             type: 'run.status',
             status: 'running',
             connectionId: run.connectionId,
             ...(background ? { waiting: 'background' as const } : {}),
             ...(servicesOnly ? { servicesOnly: true as const } : {}),
-          }),
+          });
+          if (servicesOnly) advanceQueue(run.sessionId);
+        },
         turnEnded: (turn) => track(run.stats(() => turnStats(run, turn))),
         dataDir: store.directory,
         resume: store.hasNativeContext(run.sessionId),
@@ -1681,8 +1683,16 @@ export function createProxyServer(options: ServerOptions) {
   }
   function queueAvailability(session: Session) {
     if (terminals.has(session.id)) return 'terminal';
-    // Background tasks keep the run going: a task Claude waits on would have the next message cut in on its work.
-    return session.activeRun ? 'busy' : 'idle';
+    if (!session.activeRun) return 'idle';
+    // A background task Claude waits on would have the next message cut in on its work. Services run until they are
+    // stopped: with only those left Claude's work is done, and the next message takes a turn of its own.
+    const run = runs.get(session.id);
+    return session.activeRun.servicesOnly &&
+      run?.input?.readyForTurn &&
+      !run.approvals.size &&
+      !run.controller.signal.aborted
+      ? 'idle'
+      : 'busy';
   }
   function advanceQueue(sessionId: string) {
     if (closing) return;
