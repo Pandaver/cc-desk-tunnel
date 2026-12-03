@@ -2494,6 +2494,7 @@ export function App({
                 services={services}
                 stopTask={stopTask}
                 queueKey={prefs.shortcuts.enabled ? keyFor(prefs, 'queueSend') : ''}
+                enterQueues={prefs.enterQueues}
                 enqueue={() => void send(draft, true)}
                 queuePanel={queuePanel}
                 send={(text) => {
