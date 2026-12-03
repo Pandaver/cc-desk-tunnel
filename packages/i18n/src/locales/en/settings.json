@@ -686,6 +686,7 @@
       "TerminalWaiting": "Terminal waiting",
       "WaitResolved": "Wait resolved",
       "BackgroundOnly": "Only background tasks left",
+      "ServicesOnly": "Only services left",
       "RunError": "Run error",
       "RunEnded": "Turn ended",
       "DeviceOnline": "Computer online",

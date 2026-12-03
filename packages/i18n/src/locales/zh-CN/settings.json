@@ -681,6 +681,7 @@
       "TerminalWaiting": "终端等待确认",
       "WaitResolved": "等待已解除",
       "BackgroundOnly": "只剩后台任务",
+      "ServicesOnly": "只剩常驻服务",
       "RunError": "运行出错",
       "RunEnded": "一轮结束",
       "DeviceOnline": "电脑上线",

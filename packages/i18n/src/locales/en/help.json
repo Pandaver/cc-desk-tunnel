@@ -1242,6 +1242,7 @@
             ["`TerminalWaiting`", "A `ccdt` terminal waits for you to confirm"],
             ["`WaitResolved`", "One of the waits above was answered, or the run ended"],
             ["`BackgroundOnly`", "The turn is answered; only background tasks are left"],
+            ["`ServicesOnly`", "The turn is answered; only services such as a dev server are left"],
             ["`RunError`", "A run hit an error"],
             ["`RunEnded`", "A turn ended: completed, failed or stopped"],
             ["`DeviceOnline` · `DeviceOffline`", "A computer went online or offline"]

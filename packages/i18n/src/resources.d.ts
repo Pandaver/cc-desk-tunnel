@@ -2364,6 +2364,7 @@ export type Resources = {
               readonly ['`TerminalWaiting`', '`ccdt` 终端里等你确认'],
               readonly ['`WaitResolved`', '上面三种等待已有人处理，或运行已结束'],
               readonly ['`BackgroundOnly`', '这一轮回答完了，只剩后台任务'],
+              readonly ['`ServicesOnly`', '这一轮回答完了，只剩开发服务这类常驻服务'],
               readonly ['`RunError`', '运行出错'],
               readonly ['`RunEnded`', '一轮结束：完成、失败或已停止'],
               readonly ['`DeviceOnline` · `DeviceOffline`', '一台电脑上线、下线'],
@@ -4302,6 +4303,7 @@ export type Resources = {
         TerminalWaiting: '终端等待确认';
         WaitResolved: '等待已解除';
         BackgroundOnly: '只剩后台任务';
+        ServicesOnly: '只剩常驻服务';
         RunError: '运行出错';
         RunEnded: '一轮结束';
         DeviceOnline: '电脑上线';
@@ -5979,6 +5981,8 @@ export type Messages = {
   'help:articles.plugins.blocks.table1.rows.6.1': Record<string, never>;
   'help:articles.plugins.blocks.table1.rows.7.0': Record<string, never>;
   'help:articles.plugins.blocks.table1.rows.7.1': Record<string, never>;
+  'help:articles.plugins.blocks.table1.rows.8.0': Record<string, never>;
+  'help:articles.plugins.blocks.table1.rows.8.1': Record<string, never>;
   'help:articles.plugins.blocks.warn1.title': Record<string, never>;
   'help:articles.plugins.blocks.warn1.text': Record<string, never>;
   'help:articles.plugin-dev.title': Record<string, never>;
@@ -7372,6 +7376,7 @@ export type Messages = {
   'settings:plugins.event.TerminalWaiting': Record<string, never>;
   'settings:plugins.event.WaitResolved': Record<string, never>;
   'settings:plugins.event.BackgroundOnly': Record<string, never>;
+  'settings:plugins.event.ServicesOnly': Record<string, never>;
   'settings:plugins.event.RunError': Record<string, never>;
   'settings:plugins.event.RunEnded': Record<string, never>;
   'settings:plugins.event.DeviceOnline': Record<string, never>;

@@ -1202,6 +1202,7 @@
             ["`TerminalWaiting`", "`ccdt` 终端里等你确认"],
             ["`WaitResolved`", "上面三种等待已有人处理，或运行已结束"],
             ["`BackgroundOnly`", "这一轮回答完了，只剩后台任务"],
+            ["`ServicesOnly`", "这一轮回答完了，只剩开发服务这类常驻服务"],
             ["`RunError`", "运行出错"],
             ["`RunEnded`", "一轮结束：完成、失败或已停止"],
             ["`DeviceOnline` · `DeviceOffline`", "一台电脑上线、下线"]

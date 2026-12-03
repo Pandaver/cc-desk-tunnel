@@ -726,6 +726,7 @@ const sessionEvents = new Set<string>([
   'QuestionAsked',
   'TerminalWaiting',
   'BackgroundOnly',
+  'ServicesOnly',
   'RunError',
   'RunEnded',
 ]);

@@ -110,7 +110,10 @@ export class ServiceEvents {
         } else if (payload.surface === 'terminal') {
           if (payload.activity === 'waiting') this.wait(event, runId, { waiting: 'terminal' });
           else this.resolve(event, runId);
-        } else if (payload.waiting === 'background') this.fire('BackgroundOnly', event);
+        } else if (payload.waiting === 'background') {
+          this.fire('BackgroundOnly', event);
+          if (payload.servicesOnly) this.fire('ServicesOnly', event);
+        }
       }
     }
   }

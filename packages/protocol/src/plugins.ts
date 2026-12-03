@@ -12,6 +12,7 @@ export const pluginEvents = [
   'TerminalWaiting',
   'WaitResolved',
   'BackgroundOnly',
+  'ServicesOnly',
   'RunError',
   'RunEnded',
   'DeviceOnline',

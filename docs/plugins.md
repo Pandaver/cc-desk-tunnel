@@ -129,6 +129,7 @@
 | `TerminalWaiting` | `ccdt` 终端里等待确认 | `wait_id` | |
 | `WaitResolved` | 上面三种等待已解除，`wait_id` 与之相同 | `wait_id`、`waiting`（`approval`、`question`、`terminal`）、`tool_name`、`allowed` | `waiting` |
 | `BackgroundOnly` | 这一轮已回答完，只剩后台任务；任务结束后 Claude 可能自己接着做 | | |
+| `ServicesOnly` | 这一轮已回答完，剩下的后台任务都是常驻服务（Claude 标为 `[service]` 的命令，如开发服务），紧跟在 `BackgroundOnly` 之后 | | |
 | `RunError` | 运行出错 | `code`、`message` | `code` |
 | `RunEnded` | 一轮结束，包括它的后台任务 | `status`（`completed`、`failed`、`cancelled`）、`reason`、`duration_ms`，失败时还有 `error`（`code`、`message`，这一轮最后一次出错） | `status` |
 | `DeviceOnline` | 一台电脑连上 | `device` | |
@@ -138,7 +139,7 @@
 - 事件不含对话、工具的输入和输出。
 - 用户设了免打扰的会话，以及有窗口在前台正显示着的会话，不发会话的事件：用户在那里看得到，或者不想被打扰。电脑上下线照发。已经发出的等待，解除时照样发 `WaitResolved`。
 - 服务端自己发起的空闲压缩不发事件。`ccdt` 终端只报告等待与解除，不报告一轮结束。服务停止或重启时打断的运行也不发事件。
-- 只剩后台任务和一轮结束分成两个事件：只剩后台任务时多半在等构建或测试，等完会接着干，要不要在这时通知由插件决定。
+- 只剩后台任务和一轮结束分成两个事件：只剩后台任务时多半在等构建或测试，等完会接着干，要不要在这时通知由插件决定。只剩常驻服务时另有 `ServicesOnly`：服务不叫停就不结束，Claude 的活已经做完。
 
 一条事件的例子：
 

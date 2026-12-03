@@ -41,6 +41,13 @@ test('every wait is resolved by the end of its run, and a failed run says why an
   });
   observe(run, { type: 'approval.requested', approvalId, toolId: 't' });
   observe(run, { type: 'run.status', status: 'running', waiting: 'background', connectionId });
+  observe(run, {
+    type: 'run.status',
+    status: 'running',
+    waiting: 'background',
+    servicesOnly: true,
+    connectionId,
+  });
   observe(run, { type: 'run.status', status: 'cancelled', reason: '用户停止', connectionId });
   // Recorded after the run: its wait is resolved already.
   observe(run, { type: 'approval.resolved', approvalId, allowed: false });
@@ -57,6 +64,8 @@ test('every wait is resolved by the end of its run, and a failed run says why an
     [
       ['QuestionAsked', approvalId],
       ['BackgroundOnly', undefined],
+      ['BackgroundOnly', undefined],
+      ['ServicesOnly', undefined],
       ['WaitResolved', approvalId],
       ['RunEnded', 'cancelled'],
       ['TerminalWaiting', terminal],
