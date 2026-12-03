@@ -69,6 +69,7 @@ import SessionBar from './SessionBar.tsx';
 import { deviceName, isHere, thisDevice } from './device.ts';
 import { clientInstallers, updatePolicy } from './client-update-policy.ts';
 import { useClientUpgrade } from './client-upgrade.ts';
+import QueuePanel from './QueuePanel.tsx';
 import { useDrafts } from './drafts.ts';
 import { useDrawerSwipe } from './useDrawerSwipe.ts';
 import { useWebNavigation } from './useWebNavigation.ts';
@@ -524,13 +525,14 @@ export function App({
     busy ||
     !!history?.loading ||
     selected?.activeRun?.surface === 'terminal' ||
-    (!!selected?.activeRun && (!nativeMode || !ownsRun)) ||
+    (!!selected?.activeRun && !ownsRun) ||
     refreshing;
   const draft = selected ? (drafts[selected.id] ?? '') : '';
   // The last turn of the session did not reach its end: it can be taken up again from the message box.
   const lastStatus = selected
     ? state.events[selected.id]?.findLast((event) => event.payload.type === 'run.status')?.payload
     : undefined;
+  const queue = selected && state.queues[selected.id];
   const stopped =
     !!selected &&
     !selected.activeRun &&
@@ -1273,29 +1275,45 @@ export function App({
       show(response.sessionId);
     });
   }
-  async function send(text = draft) {
+  async function send(text = draft, queued = false) {
     if (!selected || !text.trim() || inputDisabled) return;
     const sessionId = selected.id;
+    if (!queued && selected.activeRun && !nativeMode) return;
     setSlashOpen(false);
     await act(async () => {
-      await client.request({ type: 'message.send', sessionId, text, scenario });
+      await client.request(
+        queued
+          ? { type: 'queue.add', itemId: crypto.randomUUID(), sessionId, text, scenario }
+          : { type: 'message.send', sessionId, text, scenario },
+      );
       setDraft(sessionId, '');
     });
   }
-  // Takes up the last turn, which was stopped or cut off, without the user writing anything.
+  // Continue the interrupted turn first, so the queue waits for that turn to finish.
   function resume() {
     if (!selected) return;
     const sessionId = selected.id;
     void act(async () => {
-      await client.request({ type: 'run.continue', sessionId });
+      if (stopped) await client.request({ type: 'run.continue', sessionId });
+      if (queue?.paused) await client.request({ type: 'queue.resume', sessionId });
     });
   }
   async function compact() {
-    if (!selected || controlsDisabled || !canCompact) return;
+    if (!selected || inputDisabled || (!selected.activeRun && !canCompact)) return;
     setSlashOpen(false);
-    setDraft(selected.id, '');
     await act(async () => {
-      await client.request({ type: 'session.compact', sessionId: selected.id });
+      await client.request(
+        selected.activeRun
+          ? {
+              type: 'queue.add',
+              sessionId: selected.id,
+              itemId: crypto.randomUUID(),
+              compact: true,
+              scenario,
+            }
+          : { type: 'session.compact', sessionId: selected.id },
+      );
+      setDraft(selected.id, '');
     });
   }
   async function configure(values: {
@@ -1908,6 +1926,8 @@ export function App({
         !busy &&
         !selected.activeRun &&
         (() => void configure({ permissionMode: nextMode(selected.permissionMode) })),
+      // The composer handles this before Enter or the command menu can take the key.
+      queueSend: false,
       toggleFiles: filesAvailable && toggleFiles,
       zoomIn: window.desktop && (() => window.desktop!.zoom(1)),
       zoomOut: window.desktop && (() => window.desktop!.zoom(-1)),
@@ -1961,6 +1981,25 @@ export function App({
     menu?.kind === 'project' ? projectOf(state.projects, menu.deviceId, menu.path) : undefined;
   const moved =
     menu?.kind === 'move' ? state.sessions.find((item) => item.id === menu.sessionId) : null;
+  const queuePanel = selected && queue && queue.items.length > 0 && (
+    <QueuePanel
+      key={selected.id}
+      queue={queue}
+      disabled={!connected || busy || !!history?.loading || (away && !remote)}
+      request={async (command, withdrawn) => {
+        let accepted = false;
+        await act(async () => {
+          await client.request({ ...command, sessionId: selected.id });
+          if (withdrawn)
+            setDraft(selected.id, (current) =>
+              current ? [current, withdrawn].join('\n\n') : withdrawn,
+            );
+          accepted = true;
+        });
+        return accepted;
+      }}
+    />
+  );
   const openMenu =
     !menu || (menu.kind === 'session' && !menuSession) || (menu.kind === 'project' && !menuProject)
       ? null
@@ -2417,6 +2456,9 @@ export function App({
                 }}
               />
             )}
+            {selected && away && !remote && queuePanel && (
+              <div className="composer-area">{queuePanel}</div>
+            )}
             {selected && (!away || remote) && (
               <Composer
                 openAccount={() => open('settings', 'account')}
@@ -2450,10 +2492,17 @@ export function App({
                 tasks={tasks}
                 services={services}
                 stopTask={stopTask}
+                queueKey={prefs.shortcuts.enabled ? keyFor(prefs, 'queueSend') : ''}
+                enqueue={() => void send(draft, true)}
+                queuePanel={queuePanel}
                 send={(text) => {
                   void send(text);
                 }}
-                resume={stopped && !inputDisabled ? resume : undefined}
+                resume={
+                  !selected.activeRun && !inputDisabled && (stopped || queue?.paused)
+                    ? resume
+                    : undefined
+                }
                 compact={() => {
                   void compact();
                 }}
