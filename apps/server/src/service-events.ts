@@ -35,6 +35,8 @@ type Followed = {
   // Each wait, and whether plugins were told of it: they hear of its end then, and only then.
   waits: Map<string, { wait: Wait; told: boolean }>;
   error?: { code: string; message: string };
+  // Whether the run waits only for background tasks, told already.
+  background?: boolean;
 };
 // What the service knows of a session as an event is made: its last figures, and the account's quota.
 type Facts = { session: Session; metrics: NativeMetrics | null; quota: AccountQuota };
@@ -110,9 +112,12 @@ export class ServiceEvents {
         } else if (payload.surface === 'terminal') {
           if (payload.activity === 'waiting') this.wait(event, runId, { waiting: 'terminal' });
           else this.resolve(event, runId);
-        } else if (payload.waiting === 'background') {
-          this.fire('BackgroundOnly', event);
+        } else {
+          // Only services may be left later in the wait, once the user ends the other tasks.
+          const background = payload.waiting === 'background';
+          if (background && !run.background) this.fire('BackgroundOnly', event);
           if (payload.servicesOnly) this.fire('ServicesOnly', event);
+          run.background = background;
         }
       }
     }

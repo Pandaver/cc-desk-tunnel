@@ -40,14 +40,17 @@ test('every wait is resolved by the end of its run, and a failed run says why an
     target: 'Linux',
   });
   observe(run, { type: 'approval.requested', approvalId, toolId: 't' });
-  observe(run, { type: 'run.status', status: 'running', waiting: 'background', connectionId });
-  observe(run, {
+  // A turn ends with a build and a service left, the user ends the build; a later turn ends with only the service.
+  const background = {
     type: 'run.status',
     status: 'running',
     waiting: 'background',
-    servicesOnly: true,
     connectionId,
-  });
+  } as const;
+  observe(run, background);
+  observe(run, { ...background, servicesOnly: true });
+  observe(run, { type: 'run.status', status: 'running', connectionId });
+  observe(run, { ...background, servicesOnly: true });
   observe(run, { type: 'run.status', status: 'cancelled', reason: '用户停止', connectionId });
   // Recorded after the run: its wait is resolved already.
   observe(run, { type: 'approval.resolved', approvalId, allowed: false });
@@ -64,6 +67,7 @@ test('every wait is resolved by the end of its run, and a failed run says why an
     [
       ['QuestionAsked', approvalId],
       ['BackgroundOnly', undefined],
+      ['ServicesOnly', undefined],
       ['BackgroundOnly', undefined],
       ['ServicesOnly', undefined],
       ['WaitResolved', approvalId],

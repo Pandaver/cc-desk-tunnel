@@ -132,7 +132,7 @@ export type ClaudeRun = {
   // Called on `system.init` with the sorted names of injected device MCPs that reported `failed`.
   onMcpFailed?: (failed: string[]) => void;
   // Told when Claude has finished its turn and the run goes on only for background tasks, whether those are all
-  // services, and when it resumes.
+  // services, and when it resumes. Told again once only services are left after the user ends the other tasks.
   waiting: (background: boolean, servicesOnly?: boolean) => void;
   // Told when a turn ends: the figures so far for the user message the turn answered. A turn that a background task
   // started adds to the question it belongs to, so these are running totals and `background` says more may follow.
@@ -512,6 +512,7 @@ export async function runClaude(
     let services = 0;
     let idle = false;
     let told = false;
+    let servicesTold = false;
     let turnStartedAt = Date.now();
     // What each background task last said of itself, and when it was passed on.
     const progress = new Map<string, { said: string; at: number }>();
@@ -567,13 +568,19 @@ export async function runClaude(
             })),
           });
         // The turn a finished task starts follows at once, announced by the CLI's `init`. When none does,
-        // as after the user ended the last task, nothing is left to wait for.
+        // as after the user ended the last task, nothing is left to wait for; or, with only services left,
+        // Claude's work is done.
         clearTimeout(settle);
         if (idle && !background)
           settle = setTimeout(() => {
             settled = true;
             run.input.close();
             running.close();
+          }, 3000);
+        else if (told && !servicesTold && services === background)
+          settle = setTimeout(() => {
+            servicesTold = true;
+            run.waiting(true, true);
           }, 3000);
       } else if (
         (message.type === 'system' && message.subtype === 'init') ||
@@ -671,7 +678,8 @@ export async function runClaude(
         idle = true;
         if (background) {
           told = true;
-          run.waiting(true, services === background);
+          servicesTold = services === background;
+          run.waiting(true, servicesTold);
         }
       }
     }
