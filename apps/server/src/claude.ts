@@ -14,6 +14,7 @@ import type {
   PermissionMode,
   PlanMode,
 } from '@cc-desk-tunnel/protocol';
+import { serviceName } from '@cc-desk-tunnel/protocol';
 import { phrase } from '@cc-desk-tunnel/i18n';
 import { said } from './errors.ts';
 import { sessionPrompt } from './session-prompt.ts';
@@ -130,8 +131,9 @@ export type ClaudeRun = {
   mcpPrompt?: SessionMcpPrompt;
   // Called on `system.init` with the sorted names of injected device MCPs that reported `failed`.
   onMcpFailed?: (failed: string[]) => void;
-  // Told when Claude has finished its turn and the run goes on only for background tasks, and when it resumes.
-  waiting: (background: boolean) => void;
+  // Told when Claude has finished its turn and the run goes on only for background tasks, whether those are all
+  // services, and when it resumes.
+  waiting: (background: boolean, servicesOnly?: boolean) => void;
   // Told when a turn ends: the figures so far for the user message the turn answered. A turn that a background task
   // started adds to the question it belongs to, so these are running totals and `background` says more may follow.
   turnEnded: (turn: {
@@ -507,6 +509,7 @@ export async function runClaude(
     // its own. Closing the CLI with the turn that started them would kill them, so the run stays open until
     // none is left.
     let background = 0;
+    let services = 0;
     let idle = false;
     let told = false;
     let turnStartedAt = Date.now();
@@ -548,6 +551,10 @@ export async function runClaude(
       if (message.type === 'system' && message.subtype === 'background_tasks_changed') {
         const tasks = message.tasks.filter((task) => !task.ambient);
         background = tasks.length;
+        services = tasks.filter(
+          (task) =>
+            serviceName({ kind: task.task_type, description: task.description }) !== undefined,
+        ).length;
         for (const id of progress.keys())
           if (!tasks.some((task) => task.task_id === id)) progress.delete(id);
         if (!run.signal.aborted)
@@ -664,7 +671,7 @@ export async function runClaude(
         idle = true;
         if (background) {
           told = true;
-          run.waiting(true);
+          run.waiting(true, services === background);
         }
       }
     }

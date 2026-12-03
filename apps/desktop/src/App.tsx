@@ -53,6 +53,7 @@ import {
   platformOf,
   projectOf,
   runWorking,
+  serviceName,
   tasksOf,
 } from '@cc-desk-tunnel/protocol';
 import { browserSession, browserSocket, watchActivity } from './browser-api.ts';
@@ -127,7 +128,6 @@ function latest<T extends EventPayload['type']>(events: SessionEvent[], type: T)
     { type: T }
   > | null;
 }
-const SERVICE = /^\s*\[service\]\s*/i;
 // Which menu is open. Its items are built while rendering, so they follow the state as it changes.
 type OpenMenu = MenuPosition &
   (
@@ -502,13 +502,11 @@ export function App({
     )?.payload;
     return last?.type === 'native.tasks' ? last.tasks : [];
   }, [events, selected?.activeRun?.id]);
-  // A command Claude marks as a service runs until it is stopped (see `sessionPrompt`): it is shown by the message
-  // box, not among the tasks the run waits for.
-  const services = backgroundTasks.flatMap((task) =>
-    task.kind === 'local_bash' && SERVICE.test(task.description)
-      ? [{ id: task.id, name: task.description.replace(SERVICE, '') }]
-      : [],
-  );
+  // A service runs until it is stopped: it is shown by the message box, not among the tasks the run waits for.
+  const services = backgroundTasks.flatMap((task) => {
+    const name = serviceName(task);
+    return name === undefined ? [] : [{ id: task.id, name }];
+  });
   const metrics = latest(events, 'native.metrics');
   const canCompact = !!latest(events, 'native.context')?.persisted;
   // A chat run holds the CLI's state while it goes; a terminal holds only its own session.

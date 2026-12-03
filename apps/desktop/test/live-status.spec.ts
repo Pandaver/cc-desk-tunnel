@@ -234,4 +234,16 @@ test('a run tells what it is doing, background tasks tell they are alive, and th
     payload: { type: 'text.delta', messageId: randomUUID(), text: '继续。' },
   });
   await expect(status).toHaveText('运行中', { timeout: 15000 });
+
+  // A run whose turn is over but that waits for a task is not done; one left with only services is.
+  const bell = page.getByRole('button', { name: /^通知/ });
+  const update = (activeRun: object) =>
+    send({ type: 'session.updated', session: { ...building, activeRun } });
+  update({ ...building.activeRun, waiting: 'background' });
+  await expect(page.locator('.session-row').filter({ hasText: building.title })).toContainText(
+    '后台任务',
+  );
+  await expect(bell).toHaveAccessibleName('通知');
+  update({ ...building.activeRun, waiting: 'background', servicesOnly: true });
+  await expect(bell).toHaveAccessibleName('通知（1 条未读）');
 });

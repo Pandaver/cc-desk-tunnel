@@ -899,12 +899,13 @@ export function createProxyServer(options: ServerOptions) {
         effort: session.effort,
         input: run.input!,
         controls: run.controls,
-        waiting: (background) =>
+        waiting: (background, servicesOnly) =>
           emit(run, {
             type: 'run.status',
             status: 'running',
             connectionId: run.connectionId,
             ...(background ? { waiting: 'background' as const } : {}),
+            ...(servicesOnly ? { servicesOnly: true as const } : {}),
           }),
         turnEnded: (turn) => track(run.stats(() => turnStats(run, turn))),
         dataDir: store.directory,

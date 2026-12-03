@@ -190,8 +190,9 @@ export function useNotifications(client: ProxyClient, viewing: () => string | nu
           if (now?.surface === 'terminal' || before?.surface === 'terminal') continue;
           if (now?.status === 'awaiting_approval' && before?.status !== 'awaiting_approval')
             waiting(session);
-          // Claude's turn is over once only background tasks go on; their ending without another turn is no news.
-          if (now?.waiting === 'background' && before && before.waiting !== 'background')
+          // Claude's work is done once only services go on. Another background task starts a turn of its own as it
+          // ends, whose end is told instead; tasks ending without another turn are no news.
+          if (now?.servicesOnly && before && !before.servicesOnly)
             push({
               kind: 'done',
               title: t('nav:notice.taskDone'),

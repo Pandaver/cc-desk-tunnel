@@ -9,7 +9,7 @@ export * from './web-certificate.ts';
 export * from './plugins.ts';
 export * from './tasks.ts';
 
-export const PROTOCOL_VERSION = 32;
+export const PROTOCOL_VERSION = 33;
 // The release each protocol version began with, from 0.2.4 on: a client newer than its service signs in with
 // the service's number to have it upgrade (see the README). A new number adds its line here.
 export const PROTOCOL_HISTORY: Readonly<Record<string, number>> = {
@@ -36,6 +36,7 @@ export const PROTOCOL_HISTORY: Readonly<Record<string, number>> = {
   '0.3.22': 30,
   '0.3.23': 31,
   '0.3.25': 32,
+  '0.3.26': 33,
 };
 export const MAX_FRAME_BYTES = 256 * 1024;
 // The longest global instructions edited here, in characters; it keeps a frame of them within MAX_FRAME_BYTES.
@@ -320,6 +321,8 @@ export const eventPayloadSchema = z.discriminatedUnion('type', [
     connectionId: id,
     surface: z.enum(['chat', 'terminal']).optional(),
     waiting: waitingSchema.optional(),
+    // With `background`: the tasks left are all services (see `serviceName`), so Claude's work is done.
+    servicesOnly: z.literal(true).optional(),
     activity: terminalActivitySchema.optional(),
     reason: wordsSchema.optional(),
   }),
@@ -577,6 +580,7 @@ export const sessionSchema = z.object({
       connectionId: id,
       surface: z.enum(['chat', 'terminal']).optional(),
       waiting: waitingSchema.optional(),
+      servicesOnly: z.literal(true).optional(),
       activity: terminalActivitySchema.optional(),
     })
     .nullable(),
@@ -612,6 +616,13 @@ export function runWorking(run: Session['activeRun']) {
   if (run.surface === 'terminal') return run.activity === 'working' || run.activity === 'waiting';
   return run.waiting !== 'background';
 }
+// A background command Claude marks as a service, one that runs until it is stopped, such as a dev server: the session
+// prompt has its description begin with [service]. What it serves, without the mark; undefined for any other task.
+const serviceMark = /^\s*\[service\]\s*/i;
+export const serviceName = (task: { kind: string; description: string }) =>
+  task.kind === 'local_bash' && serviceMark.test(task.description)
+    ? task.description.replace(serviceMark, '')
+    : undefined;
 // The first release whose service takes `force` on `service.update.install`, and upgrades past what is at work.
 export const FORCED_UPGRADE_SINCE = '0.3.15';
 export const snapshotSchema = z.object({ session: sessionSchema, events: z.array(eventSchema) });
