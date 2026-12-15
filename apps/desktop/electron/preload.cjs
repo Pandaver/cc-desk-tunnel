@@ -37,6 +37,7 @@ contextBridge.exposeInMainWorld('desktop', {
   pathForFile: (file) => webUtils.getPathForFile(file),
   saveFile: (name, text) => invoke('file:save', name, text),
   saveImage: (type, bytes) => invoke('image:save', type, bytes),
+  uploadPicture: (sessionId, picture) => invoke('picture:upload', sessionId, picture),
   openFolder: (directory) => invoke('folder:open', directory),
   openLogs: () => invoke('log:open'),
   openDevTools: () => invoke('devtools:open'),

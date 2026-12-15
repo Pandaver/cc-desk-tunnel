@@ -53,6 +53,11 @@ declare global {
       openLogs: () => Promise<void>;
       openDevTools: () => Promise<void>;
       saveImage: (type: string, bytes: Uint8Array) => Promise<string>;
+      // Uploads a picture for a message, by its path on this computer or as its bytes; gives its path on the service.
+      uploadPicture: (
+        sessionId: string,
+        picture: string | { name: string; bytes: Uint8Array },
+      ) => Promise<string>;
       // The branch a project's working tree is on, or null outside a repository.
       gitBranch: (path: string) => Promise<string | null>;
       // The file panel's files (see electron/files.mjs): `local` is this computer, `server` the service, any

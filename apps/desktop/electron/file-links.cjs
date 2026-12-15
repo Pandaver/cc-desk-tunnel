@@ -67,9 +67,11 @@ const pictureLimit = 20 * 1024 * 1024;
 function pictureOf(url) {
   const address = new URL(url);
   if (address.host !== 'file') return null;
-  const file = decodeURIComponent(address.pathname.slice(1));
+  return pictureAt(decodeURIComponent(address.pathname.slice(1)));
+}
+function pictureAt(file) {
   const type = pictureTypes[extensionOf(file)];
   return type ? { file, type } : null;
 }
 
-module.exports = { editors, editorUrl, runs, localPath, pictureOf, pictureLimit };
+module.exports = { editors, editorUrl, runs, localPath, pictureOf, pictureAt, pictureLimit };

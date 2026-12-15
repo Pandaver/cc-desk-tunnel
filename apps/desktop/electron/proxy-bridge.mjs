@@ -97,9 +97,9 @@ export async function connectService(address, config, resolveProxy, route) {
     ...controlTlsOptions(config),
   });
 }
-// An HTTPS GET carrying the service token. A pinned certificate is checked once the connection stands and before
-// the request, and with it the token, is written to it.
-export async function authorizedGet(address, config, path, token, resolveProxy) {
+// An HTTPS request carrying the service token: a GET, or a POST of `body`. A pinned certificate is checked once the
+// connection stands and before the request, and with it the token, is written to it.
+export async function authorizedRequest(address, config, path, token, resolveProxy, body) {
   const socket = await connectService(address, config, resolveProxy);
   await new Promise((resolve, reject) => {
     socket.once('secureConnect', () => {
@@ -114,17 +114,23 @@ export async function authorizedGet(address, config, path, token, resolveProxy) 
     socket.once('error', reject);
   });
   return new Promise((resolve, reject) => {
-    const download = request(
+    const asked = request(
       {
+        method: body ? 'POST' : 'GET',
         host: address.hostname,
         path,
         createConnection: () => socket,
-        headers: { Host: address.host, Authorization: `Bearer ${token}` },
+        headers: {
+          Host: address.host,
+          Authorization: `Bearer ${token}`,
+          ...(body && { 'Content-Length': body.length }),
+        },
       },
       resolve,
     );
-    download.on('error', reject);
-    download.end();
+    asked.on('error', reject);
+    asked.setTimeout(60_000, () => asked.destroy(new Error('No data for 60 s')));
+    asked.end(body);
   });
 }
 export async function openProxyBridge(
@@ -653,6 +659,24 @@ export async function openProxyBridge(
     server.once('error', reject);
     server.listen(0, '127.0.0.1', resolve);
   });
+  // A file of a message, kept by the service (see its attachments.ts): with `bytes` it is uploaded and its path there
+  // given, without them the picture is fetched.
+  async function attachment(sessionId, name, bytes) {
+    if (!token) throw failure('desktop:error.notConnected');
+    const response = await authorizedRequest(
+      address,
+      config,
+      `/client/attachments?${new URLSearchParams({ session: sessionId, name })}`,
+      token,
+      binaries.resolveProxy,
+      bytes,
+    );
+    const chunks = [];
+    for await (const chunk of response) chunks.push(chunk);
+    if (response.statusCode !== 200) throw new Error(`HTTP ${response.statusCode}`);
+    const data = Buffer.concat(chunks);
+    return bytes ? JSON.parse(data).path : { type: response.headers['content-type'], data };
+  }
   // Fetches the installer the service announced and accepts it only if its hash matches. Works after the
   // connection closed, as it does when the service refused this client's version. `progress` hears the bytes
   // received. A service that sends nothing for `stall` milliseconds, before the file or within it, is given up;
@@ -670,7 +694,13 @@ export async function openProxyBridge(
     // `reason` is a phrase, or what a failure from elsewhere said.
     const failed = (reason) => failure('desktop:download.serverFailed', { reason }, { told: true });
     if (signal?.aborted) throw cancelled();
-    const asked = authorizedGet(address, config, '/client/installer', token, binaries.resolveProxy);
+    const asked = authorizedRequest(
+      address,
+      config,
+      '/client/installer',
+      token,
+      binaries.resolveProxy,
+    );
     let quiet;
     let stop;
     let response;
@@ -767,6 +797,7 @@ export async function openProxyBridge(
     url: `ws://127.0.0.1:${server.address().port}/bridge/${nonce}`,
     close,
     downloadInstaller,
+    attachment,
     openFiles,
     webUrl: () => (closed ? null : webUrl),
     // The installer the service last announced, if any.

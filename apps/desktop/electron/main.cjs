@@ -242,6 +242,17 @@ handle('image:save', async (_event, type, bytes) => {
   await writeFile(target, bytes);
   return target;
 });
+// A picture of a message, uploaded to the service: one of this computer by its path, or the bytes of one that has none.
+handle('picture:upload', async (_event, sessionId, picture) => {
+  if (!bridge) throw new Error(t('desktop:error.notConnected'));
+  const { name, bytes } =
+    typeof picture === 'string'
+      ? { name: path.basename(picture), bytes: await readPicture(fileLinks.pictureAt(picture)) }
+      : picture;
+  if (!(bytes instanceof Uint8Array) || !bytes.length || bytes.length > fileLinks.pictureLimit)
+    throw new Error(t('desktop:error.imageTooLarge'));
+  return bridge.attachment(String(sessionId), String(name), bytes);
+});
 async function clearPastedPictures() {
   for (const name of await readdir(pastedDirectory()).catch(() => [])) {
     const file = path.join(pastedDirectory(), name);
@@ -1532,6 +1543,24 @@ ipcMain.handle('proxy:disconnect', closeBridge);
 // Windows files notifications under this identity; the installer gives the shortcut the same one.
 if (process.platform === 'win32')
   app.setAppUserModelId(app.isPackaged ? 'io.github.ccdesktunnel.desktop' : process.execPath);
+// A picture on this computer of the right size, or null.
+async function readPicture(picture) {
+  const file = picture && fileLinks.localPath(picture.file, path.isAbsolute);
+  const found = file && (await stat(file).catch(() => null));
+  return found?.isFile() && found.size <= fileLinks.pictureLimit ? readFile(file) : null;
+}
+// The pictures of messages last shown, by their addresses: one is a connection of its own to fetch, and never changes.
+const uploadedPictures = new Map();
+async function uploadedPicture(url) {
+  let picture = uploadedPictures.get(url);
+  if (picture) return picture;
+  const { searchParams } = new URL(url);
+  picture = await bridge?.attachment(searchParams.get('session'), searchParams.get('name'));
+  if (!picture) return null;
+  uploadedPictures.set(url, picture);
+  if (uploadedPictures.size > 30) uploadedPictures.delete(uploadedPictures.keys().next().value);
+  return picture;
+}
 // Each window has storage of its own: a sign-in window's is in memory and goes with it; a connection's window has
 // its connection's partition (see connections.cjs). Pictures on this computer are served to both; neither may ask
 // for a permission.
@@ -1543,12 +1572,14 @@ function prepare(partition) {
   target.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
   // See file-links.cjs. Nothing but a picture of the right size is served, and nothing is kept.
   target.protocol.handle('local-image', async (request) => {
-    const picture = fileLinks.pictureOf(request.url);
-    const file = picture && fileLinks.localPath(picture.file, path.isAbsolute);
-    const found = file && (await stat(file).catch(() => null));
-    if (!found?.isFile() || found.size > fileLinks.pictureLimit)
-      return new Response(null, { status: 404 });
-    return new Response(await readFile(file), {
+    const local = fileLinks.pictureOf(request.url);
+    const picture = local
+      ? { type: local.type, data: await readPicture(local) }
+      : new URL(request.url).host === 'service'
+        ? await uploadedPicture(request.url).catch(() => null)
+        : null;
+    if (!picture?.data) return new Response(null, { status: 404 });
+    return new Response(picture.data, {
       headers: { 'Content-Type': picture.type, 'Cache-Control': 'no-store' },
     });
   });

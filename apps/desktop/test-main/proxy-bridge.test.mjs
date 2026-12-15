@@ -596,3 +596,61 @@ test('the bridge reports the Git remotes of its computer’s projects, credentia
   );
   assert.ok(!JSON.stringify(received).includes('token@'));
 });
+
+test('the bridge uploads a picture of a message over its checked connection and fetches it back', async (t) => {
+  const { X509Certificate, randomUUID } = await import('node:crypto');
+  const { once } = await import('node:events');
+  const { mkdtempSync, readFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { PROTOCOL_VERSION, attachmentOf } = await import('@cc-desk-tunnel/protocol');
+  const { defaultCertificate } = await import('../../server/test/fixtures/web-certificates.ts');
+  const { createProxyServer } = await import('../../server/src/server.ts');
+  const dataDir = mkdtempSync(join(tmpdir(), 'bridge-attachment-'));
+  const token = randomUUID();
+  const service = createProxyServer({ token, dataDir, tls: defaultCertificate, stepMs: 1 });
+  const url = await service.listen(0);
+  const bridge = await openProxyBridge(
+    {
+      url: `${url.replace('https:', 'wss:')}/ws`,
+      fingerprint: new X509Certificate(defaultCertificate.cert).fingerprint256,
+      tunnel: false,
+    },
+    {},
+  );
+  t.after(async () => {
+    await bridge.close();
+    await service.close();
+    rmSync(dataDir, { recursive: true, force: true });
+  });
+  const picture = Buffer.from('89504e470d0a1a0a', 'hex');
+  await assert.rejects(bridge.attachment(randomUUID(), 'a.png', picture));
+  const local = new WebSocket(bridge.url);
+  await once(local, 'open');
+  const answered = new Promise((resolve) =>
+    local.on('message', (raw) => {
+      const message = JSON.parse(raw.toString());
+      if (message.type === 'response') resolve(message);
+    }),
+  );
+  local.send(
+    JSON.stringify({ type: 'auth', protocolVersion: PROTOCOL_VERSION, token, deviceName: 'pc' }),
+  );
+  local.send(JSON.stringify({ type: 'device', id: randomUUID() }));
+  local.send(
+    JSON.stringify({
+      type: 'session.create',
+      requestId: randomUUID(),
+      projectPath: 'C:\\work',
+      title: 'pictures',
+    }),
+  );
+  const { sessionId } = await answered;
+  const path = await bridge.attachment(sessionId, '图.png', picture);
+  assert.deepEqual(readFileSync(path), picture);
+  assert.deepEqual(await bridge.attachment(sessionId, attachmentOf(path).name), {
+    type: 'image/png',
+    data: picture,
+  });
+  await assert.rejects(bridge.attachment(randomUUID(), 'a.png', picture), /404/);
+});
