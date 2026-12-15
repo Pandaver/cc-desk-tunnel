@@ -153,5 +153,15 @@ test(
     assert.equal(can(`cat '${join(dataDir, COMPILE_CACHE, 'code')}'`), true);
     assert.equal(can(`echo x >> '${join(dataDir, COMPILE_CACHE, 'code')}'`), false);
     assert.equal(can(`echo x > '${join(dataDir, COMPILE_CACHE, 'new')}'`), false);
+    // So may the files uploaded for messages: a link put there would have the service read a secret out to a client.
+    const uploads = join(dataDir, 'attachments', 'session');
+    mkdirSync(uploads);
+    writeFileSync(join(uploads, 'shot.png'), 'picture');
+    assert.equal(can(`cat '${join(uploads, 'shot.png')}'`), true);
+    assert.equal(can(`echo x >> '${join(uploads, 'shot.png')}'`), false);
+    assert.equal(
+      can(`ln -s '${join(dataDir, 'sessions.sqlite')}' '${join(uploads, 'a.png')}'`),
+      false,
+    );
   },
 );

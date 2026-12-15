@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import ssh2 from 'ssh2';
 import type { ServerChannel } from 'ssh2';
 import { serverAlgorithms } from './ssh2-hardening.ts';
+import { ATTACHMENTS } from './attachments.ts';
 import { located } from './confinement.ts';
 import { FILES_TARGET_ENV } from '@cc-desk-tunnel/protocol';
 
@@ -61,7 +62,7 @@ const LAUNCHER = fileURLToPath(new URL('landlock-run.py', import.meta.url));
 // What a client may have open at once over one connection, and how many such connections it may have.
 const MAX_SUBSYSTEMS = 16;
 // The entries of the data directory the file panel reaches; every other one is the service's own.
-const OPEN_IN_DATA = new Set(['native', 'home', 'workspace']);
+const OPEN_IN_DATA = new Set(['native', 'home', 'workspace', ATTACHMENTS]);
 
 // ssh2 1.17 drops the leading zero bytes of an Ed25519 public key it makes, and so cannot read about one in 256 of its
 // own keys (the desktop's ssh-keys.mjs has the system's ssh-keygen make them instead). One it reads is kept.

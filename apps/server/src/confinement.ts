@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { delimiter, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ATTACHMENTS } from './attachments.ts';
 
 // Claude Code runs as the Linux user of the service, and so could read what the service keeps: the service token,
 // with which it could pass for a client of the user's and approve its own requests, the database, the certificates,
@@ -30,8 +31,9 @@ export const OPEN_IN_DATA = [
 
 // What they may read but not change: the compiled code of the removal check that a terminal's CLI runs for each of
 // its commands, which the service compiles as it starts (see removal-hook.ts). Changed, it could make the check
-// pass anything.
+// pass anything. And the files uploaded for messages (see attachments.ts).
 export const COMPILE_CACHE = 'compile-cache';
+const READ_ONLY_IN_DATA = [COMPILE_CACHE, ATTACHMENTS];
 
 export type Confinement = {
   // The absolute paths of python3 and of the CLI, found on the service's own PATH when it started: a session's
@@ -75,14 +77,13 @@ export function confinement({
   programDir?: string;
   python?: string;
 }): Confinement {
-  for (const name of [...OPEN_IN_DATA, COMPILE_CACHE])
+  for (const name of [...OPEN_IN_DATA, ...READ_ONLY_IN_DATA])
     mkdirSync(join(dataDir, name), { recursive: true, mode: 0o700 });
   return {
     python,
     rules: [
       ...(programDir ? ['--read-only', programDir] : []),
-      '--read-only',
-      join(dataDir, COMPILE_CACHE),
+      ...READ_ONLY_IN_DATA.flatMap((name) => ['--read-only', join(dataDir, name)]),
       ...OPEN_IN_DATA.flatMap((name) => ['--open', join(dataDir, name)]),
       dataDir,
       ...secrets,
