@@ -113,6 +113,8 @@ ${
         proxy_ssl_verify_depth 4;
         proxy_buffering off;
         proxy_read_timeout 3600s;
+        # Files attached to messages; nginx allows 1 MB unless told.
+        client_max_body_size 20m;
     }${path.data ? '\n\n    location / { return 404; }' : ''}
 }
 `;

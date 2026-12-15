@@ -25,7 +25,7 @@ sudo bash deploy/manage.sh up
 
 - `--host` 是这个服务的域名。
 - `--url` 是客户端填写的服务地址。nginx 不在 443 端口时写成 `wss://proxy.example.com:8443/ws`。
-- 路径固定为域名根下的 `/ws` 和 `/client/installer`，不支持放到子路径里。
+- 路径固定为域名根下的 `/ws`、`/client/installer` 和 `/client/attachments`，不支持放到子路径里。
 
 ## 第二步：配置 nginx
 
@@ -57,6 +57,11 @@ location = /client/installer {
     proxy_set_header X-Real-IP $remote_addr;
     proxy_buffering off;
 }
+location = /client/attachments {
+    proxy_pass http://127.0.0.1:8787;
+    proxy_set_header X-Real-IP $remote_addr;
+    client_max_body_size 20m;
+}
 location = /health {
     proxy_pass http://127.0.0.1:8787;
 }
@@ -71,9 +76,10 @@ location = /health {
 | 两个 3600s 超时 | nginx 默认 60 秒没有数据就断开，长时间等待模型回复时会掉线 |
 | `proxy_buffering off` | 流式输出和安装包下载不在 nginx 里积压 |
 | `/client/installer` | 客户端一键升级从这里下载安装包；缺少时升级报下载失败 |
+| `/client/attachments` 与 `client_max_body_size` | 图形客户端把消息里的图片传到这里，单个不超过 20 MB，nginx 默认只收 1 MB；缺少时图片留在电脑上，由 Claude 复制过来看 |
 | `/health` | 可选，只返回运行状态，方便自己检查 |
 
-- **与现有网站共用域名**：只需把这三个 `location` 加进现有的 `server` 块。它们是精确匹配，不影响其他路径。
+- **与现有网站共用域名**：只需把这几个 `location` 加进现有的 `server` 块。它们是精确匹配，不影响其他路径。
 - **单独的域名**：按示例新建一个 `server` 块，其余路径返回 404。
 - 证书的申请和续期由你现有的方式负责（例如 certbot），本项目不处理；续期后照常 `nginx -s reload`，不需要重启容器。
 

@@ -55,6 +55,7 @@ test('NGINX configuration verifies upstream trust and name, forwards WS, and pre
   assert.match(config, /proxy_set_header Host \$http_host;/);
   assert.match(config, /proxy_set_header X-Real-IP \$remote_addr;/);
   assert.match(config, /proxy_set_header Upgrade \$http_upgrade;/);
+  assert.match(config, /client_max_body_size 20m;/);
   assert.match(
     config,
     /location = \/private-entry \{ return 308 \/private-entry\/\$is_args\$args; \}/,
