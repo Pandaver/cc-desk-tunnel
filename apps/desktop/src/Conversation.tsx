@@ -34,7 +34,7 @@ import {
   ShieldAlert,
   Timer,
 } from 'lucide-react';
-import { isWindowsPath } from '@cc-desk-tunnel/protocol';
+import { attachmentOf, isWindowsPath } from '@cc-desk-tunnel/protocol';
 import type { PlanMode, Session, SessionEvent } from '@cc-desk-tunnel/protocol';
 import { localeOf, type T, useT } from './i18n.ts';
 import { fileName, pieces } from './attachments.ts';
@@ -69,7 +69,7 @@ import {
   isPicture,
   LinkPlace,
   linkTarget,
-  localPicture,
+  pictureAddress,
 } from './links.ts';
 import type { FilesWhere, Link, Place } from './links.ts';
 import { followLink, linkMenu } from './linkActions.ts';
@@ -588,7 +588,11 @@ function FileInText({ path }: { path: string }) {
   const place = useContext(LinkPlace);
   const [broken, setBroken] = useState(false);
   const [open, setOpen] = useState(false);
-  if (!broken && isPicture(path) && linkTarget(path, place)?.kind === 'path')
+  if (
+    !broken &&
+    isPicture(path) &&
+    (attachmentOf(path) || linkTarget(path, place)?.kind === 'path')
+  )
     return (
       <>
         <button
@@ -598,12 +602,12 @@ function FileInText({ path }: { path: string }) {
           data-link={path}
           onClick={() => setOpen(true)}
         >
-          <img src={localPicture(path)} alt="" onError={() => setBroken(true)} />
+          <img src={pictureAddress(path)} alt="" loading="lazy" onError={() => setBroken(true)} />
           <span className="path-chip-name">{fileName(path)}</span>
         </button>
         {open && (
           <PictureDialog
-            src={localPicture(path)}
+            src={pictureAddress(path)}
             alt={fileName(path)}
             onClose={() => setOpen(false)}
           />

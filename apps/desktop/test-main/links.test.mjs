@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { codeLink, filesWhere, hostTargets, linkTarget, localPicture } from '../src/links.ts';
+import { codeLink, filesWhere, hostTargets, linkTarget, pictureAddress } from '../src/links.ts';
 import { pictureNote, toolPictures } from '../src/pictures.ts';
 import { t } from '../src/i18n.ts';
 
@@ -96,7 +96,7 @@ test('a path written as code is a link to be checked here, a link elsewhere, or 
 });
 
 test('a picture on this computer has an address of its own', () => {
-  assert.equal(localPicture('C:\\a b\\x.png'), 'local-image://file/C%3A%5Ca%20b%5Cx.png');
+  assert.equal(pictureAddress('C:\\a b\\x.png'), 'local-image://file/C%3A%5Ca%20b%5Cx.png');
 });
 
 test('pictures a tool looked at are taken out of its output', () => {

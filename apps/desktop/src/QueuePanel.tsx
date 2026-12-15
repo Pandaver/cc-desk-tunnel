@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { MouseEvent, PointerEvent } from 'react';
 import { CornerDownLeft, Ellipsis, GripVertical, Pencil, Shrink, Trash2 } from 'lucide-react';
 import type { Command, MessageQueue, QueueItem } from '@cc-desk-tunnel/protocol';
+import { firstLine } from './attachments.ts';
 import { useT } from './i18n.ts';
 import { IconButton, Menu, type MenuPosition } from './ui.tsx';
 
@@ -258,7 +259,7 @@ export default function QueuePanel({
                 ? t('session:composer.compact')
                 : open === item.id
                   ? item.text
-                  : item.text?.split(/\r\n?|\n/, 1)[0]}
+                  : firstLine(item.text ?? '')}
             </span>
             {!item.compact && (
               <>

@@ -3204,6 +3204,38 @@ div.message-input:not([aria-disabled]) .path-chip:hover .path-chip-remove {
   font-size: 12.5px;
   line-height: 1;
 }
+/* In a browser the files of the message are above its words. */
+.message-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 12px 14px 0;
+}
+.message-files .path-chip {
+  height: 38px;
+  margin: 0;
+  padding-right: 2px;
+  cursor: default;
+}
+.message-files .path-chip button {
+  flex: none;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+}
+.message-files .path-chip img {
+  display: block;
+  width: 30px;
+  height: 30px;
+  border-radius: 4px;
+}
+.message-files .path-chip-remove {
+  display: block;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  mask-size: 12px;
+}
 .composer-toolbar {
   display: flex;
   align-items: center;

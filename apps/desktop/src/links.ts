@@ -1,5 +1,11 @@
 import { createContext } from 'react';
-import { deviceHosts, hostPath, isWindowsPath, platformOf } from '@cc-desk-tunnel/protocol';
+import {
+  attachmentOf,
+  deviceHosts,
+  hostPath,
+  isWindowsPath,
+  platformOf,
+} from '@cc-desk-tunnel/protocol';
 import type { DevicePlatform } from '@cc-desk-tunnel/protocol';
 import type { T } from './i18n.ts';
 
@@ -136,6 +142,7 @@ export function linkTarget(href: string, place: Place | null): Link | null {
     if (place.browser) return elsewhere('browser');
     return { kind: 'path', path, line, column };
   }
+  if (attachmentOf(path)) return elsewhere('server');
   const windows = isWindowsPath(place.projectPath);
   if (/^[a-z]:\//i.test(path) && windows) path = path.replaceAll('/', '\\');
   if (!isWindowsPath(path) && !path.startsWith('/')) path = joined(place.projectPath, path);
@@ -191,6 +198,12 @@ export function filesWhere(link: Link): FilesWhere | undefined {
   return link.reason === 'away' ? 'session' : link.reason === 'server' ? 'server' : undefined;
 }
 
-// A picture on this computer reaches the page by an address the desktop serves (see file-links.cjs).
+// A picture on this computer reaches the page by an address the desktop serves (see file-links.cjs), and one uploaded to
+// the service by another, or in a browser from the service itself.
 export const isPicture = (path: string) => /\.(?:png|jpe?g|gif|webp|bmp|avif|ico|svg)$/i.test(path);
-export const localPicture = (path: string) => `local-image://file/${encodeURIComponent(path)}`;
+export function pictureAddress(path: string) {
+  const uploaded = attachmentOf(path);
+  if (!uploaded) return `local-image://file/${encodeURIComponent(path)}`;
+  const query = new URLSearchParams({ session: uploaded.sessionId, name: uploaded.name });
+  return `${window.desktop ? 'local-image://service/' : 'api/attachments'}?${query}`;
+}

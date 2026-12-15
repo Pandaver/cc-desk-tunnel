@@ -10,7 +10,7 @@ import { Code, Image } from 'lucide-react';
 import { hostPath } from '@cc-desk-tunnel/protocol';
 import { useT } from './i18n.ts';
 import { CopyButton } from './copy.tsx';
-import { codeLink, isPicture, LinkPlace, linkTarget, localPicture } from './links.ts';
+import { codeLink, isPicture, LinkPlace, linkTarget, pictureAddress } from './links.ts';
 import { remarkPathCode } from './pathCode.ts';
 import { Picture } from './Picture.tsx';
 
@@ -70,7 +70,7 @@ function Figure({ src, alt }: { src: string; alt: string }) {
   if (target?.kind === 'path' && isPicture(target.path) && !broken)
     return (
       <Picture
-        src={localPicture(target.path)}
+        src={pictureAddress(target.path)}
         alt={alt}
         link={src}
         onError={() => setBroken(true)}

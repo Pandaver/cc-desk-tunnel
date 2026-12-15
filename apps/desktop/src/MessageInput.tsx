@@ -8,15 +8,15 @@ import {
 } from 'react';
 import type { ClipboardEvent, KeyboardEvent } from 'react';
 import { MESSAGE_LIMIT } from '@cc-desk-tunnel/protocol';
-import { fileName, pieces, quote } from './attachments.ts';
+import { apart, fileName, pieces, quote, together } from './attachments.ts';
 import { t as say, useT } from './i18n.ts';
-import { isPicture, localPicture } from './links.ts';
+import { isPicture, pictureAddress } from './links.ts';
 import { PictureDialog } from './Picture.tsx';
 
 export type MessageInputHandle = {
   focus: () => void;
-  // Puts files in where the caret is, each as its quoted path, with `where` after it: on which computer, when that is
-  // not the session's.
+  // Puts files in where the caret is, each as its quoted path, with `where` after one of a computer that is not the
+  // session's (see `quote`).
   insert: (paths: string[], where?: string) => void;
 };
 
@@ -34,24 +34,21 @@ type Props = {
 
 const limit = MESSAGE_LIMIT;
 
-// A browser can put no files in a message: the box there is plain text.
+// In a browser the box is plain text, which every keyboard of a phone writes well; the files are above it.
 const PlainInput = forwardRef<MessageInputHandle, Props>(function PlainInput(
   { value, onChange, disabled, placeholder, onKeyDown, onPaste },
   ref,
 ) {
   const t = useT();
   const box = useRef<HTMLTextAreaElement>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const { uploads, words } = apart(value);
   useImperativeHandle(
     ref,
     () => ({
       focus: () => box.current?.focus(),
-      insert(paths, where = '') {
-        const at = box.current?.selectionStart ?? value.length;
-        const before = value.slice(0, at);
-        const lead = before && !/\s$/.test(before) ? ' ' : '';
-        onChange(
-          `${before}${lead}${paths.map((path) => quote(path) + where).join(' ')} ${value.slice(at)}`,
-        );
+      insert(paths) {
+        onChange(together([...uploads, ...paths], words));
         box.current?.focus();
       },
     }),
@@ -64,19 +61,50 @@ const PlainInput = forwardRef<MessageInputHandle, Props>(function PlainInput(
     box.current.style.height = `${box.current.scrollHeight}px`;
   }, [value]);
   return (
-    <textarea
-      ref={box}
-      className="message-input"
-      aria-label={t('session:composer.message')}
-      placeholder={placeholder}
-      value={value}
-      disabled={disabled}
-      maxLength={limit}
-      rows={2}
-      onChange={(event) => onChange(event.target.value)}
-      onPaste={onPaste}
-      onKeyDown={onKeyDown}
-    />
+    <>
+      {uploads.length > 0 && (
+        <div className="message-files">
+          {uploads.map((path, index) => (
+            <span key={path} className={isPicture(path) ? 'path-chip' : 'path-chip file'}>
+              {isPicture(path) && (
+                <button type="button" title={fileName(path)} onClick={() => setPreview(path)}>
+                  <img src={pictureAddress(path)} alt={fileName(path)} />
+                </button>
+              )}
+              <span className="path-chip-name">{fileName(path)}</span>
+              <button
+                type="button"
+                className="path-chip-remove"
+                title={t('session:composer.remove')}
+                aria-label={`${t('session:composer.remove')} ${fileName(path)}`}
+                disabled={disabled}
+                onClick={() => onChange(together(uploads.toSpliced(index, 1), words))}
+              />
+            </span>
+          ))}
+        </div>
+      )}
+      <textarea
+        ref={box}
+        className="message-input"
+        aria-label={t('session:composer.message')}
+        placeholder={placeholder}
+        value={words}
+        disabled={disabled}
+        maxLength={limit}
+        rows={2}
+        onChange={(event) => onChange(together(uploads, event.target.value))}
+        onPaste={onPaste}
+        onKeyDown={onKeyDown}
+      />
+      {preview && (
+        <PictureDialog
+          src={pictureAddress(preview)}
+          alt={fileName(preview)}
+          onClose={() => setPreview(null)}
+        />
+      )}
+    </>
   );
 });
 
@@ -89,7 +117,7 @@ function chip(path: string) {
   element.title = path;
   if (isPicture(path)) {
     const image = document.createElement('img');
-    image.src = localPicture(path);
+    image.src = pictureAddress(path);
     image.alt = '';
     element.append(image);
   }
@@ -245,7 +273,7 @@ const RichInput = forwardRef<MessageInputHandle, Props>(function RichInput(
         before.setEnd(range.startContainer, range.startOffset);
         const lead = textOf(before.cloneContents());
         put(
-          `${lead && !/\s$/.test(lead) ? ' ' : ''}${paths.map((path) => quote(path) + where).join(' ')} `,
+          `${lead && !/\s$/.test(lead) ? ' ' : ''}${paths.map((path) => quote(path, where)).join(' ')} `,
         );
       },
     }),
@@ -326,7 +354,7 @@ const RichInput = forwardRef<MessageInputHandle, Props>(function RichInput(
       />
       {preview && (
         <PictureDialog
-          src={localPicture(preview)}
+          src={pictureAddress(preview)}
           alt={fileName(preview)}
           onClose={() => setPreview(null)}
         />
