@@ -89,6 +89,7 @@ export function deviceSection(projectPath: string, execution: Execution) {
     terms.command,
     'If the device is unreachable, say so; never fall back to this server. After an interruption report results as unknown; do not repeat side effects on your own.',
     'To look at a picture on the device, such as a pasted screenshot or an attached image, copy that one file with scp to a temporary file on this server, open it with the Read tool, and delete the copy afterwards. That is the only use of Read on this server for a file from the device.',
+    'A path in a message with a directory named attachments before a session ID is of a file the user uploaded, which is on this server and not on the device: a picture written after @ is in the message already, any other file you read with your own tools. Copy it to the device with scp when the task needs it there.',
   ];
 }
 

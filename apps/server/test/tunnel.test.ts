@@ -685,6 +685,8 @@ test('the prompt lets the model look at a picture of the device by copying that 
   const prompt = sessionPrompt('D:\\work', 'session', windows);
   assert.match(prompt, /copy that one file with scp to a temporary file on this server/);
   assert.match(prompt, /Do not use this server's Read\/Edit tools on project files/);
+  // What the user uploaded is the other way round: here, and not on the device.
+  assert.match(prompt, /a file the user uploaded, which is on this server and not on the device/);
   // The environment Claude Code describes is this server's; the project is not there, and its tools act there.
   assert.match(
     prompt,
