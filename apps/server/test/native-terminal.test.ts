@@ -568,12 +568,16 @@ test("a window's message is entered in the CLI as typed or pasted, then sent", a
   await f.terminal.submit('看一下 README');
   await f.terminal.submit('第一行\r\n第二行\x1b[201~\x07');
   await f.terminal.submit('长'.repeat(201));
+  // A file after @ at the end would leave its completions open, which Enter goes to: a space closes them.
+  await f.terminal.submit('看 @"/data/a.png"');
   assert.deepEqual(f.input, [
     '看一下 README',
     '\r',
     '\x1b[200~第一行\n第二行[201~\x1b[201~',
     '\r',
     `\x1b[200~${'长'.repeat(201)}\x1b[201~`,
+    '\r',
+    '看 @"/data/a.png" ',
     '\r',
   ]);
   await f.terminal.close();

@@ -358,7 +358,11 @@ export class NativeTerminal {
   // terminal pastes them, which is how the CLI takes in pasted text. Control characters are left out, lest one end the
   // pasting or act as a key. Enter follows a moment later, once the CLI took the text in.
   async submit(text: string) {
-    const clean = text.replace(/\r\n?/g, '\n').replace(/[\x00-\x08\x0b-\x1f\x7f]/g, '');
+    const clean = text
+      .replace(/\r\n?/g, '\n')
+      .replace(/[\x00-\x08\x0b-\x1f\x7f]/g, '')
+      // The CLI offers completions for a file after @ that ends the text, and Enter would take one (CLI 2.1.346).
+      .replace(/@"[^"\n]*"$/, '$& ');
     this.write(/[\n\t]/.test(clean) || clean.length > 200 ? `\x1b[200~${clean}\x1b[201~` : clean);
     await new Promise((resolve) => setTimeout(resolve, 150));
     this.write('\r');
