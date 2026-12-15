@@ -153,9 +153,41 @@ for (const path of ['', 'private-access'])
       await expect(page.getByRole('textbox', { name: '消息', exact: true })).toBeEnabled();
       await page.getByLabel('模拟场景').selectOption('chat');
       const text = '真实 HTTPS 与 Cookie 的端到端消息';
-      await page.getByRole('textbox', { name: '消息', exact: true }).fill(text);
+      const box = page.getByRole('textbox', { name: '消息', exact: true });
+      await box.fill(text);
+      // Files chosen in the browser are uploaded to the service and stand above the words.
+      const files = page.locator('.message-files .path-chip');
+      const picked = page.waitForEvent('filechooser');
+      await page.getByRole('button', { name: '添加文件和图片', exact: true }).click();
+      await (
+        await picked
+      ).setFiles([
+        resolve('apps/desktop/electron/icon.png'),
+        resolve('package.json'),
+        resolve('LICENSE'),
+      ]);
+      await expect(files).toHaveText(['icon.png', 'package.json', 'LICENSE']);
+      await page.getByRole('button', { name: '移除 LICENSE', exact: true }).click();
+      await expect(files).toHaveCount(2);
+      await expect(box).toHaveValue(text);
+      const loaded = (image: HTMLImageElement) => image.naturalWidth;
+      await expect.poll(() => files.locator('img').evaluate(loaded)).toBeGreaterThan(0);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await expect(page.locator('.sidebar')).not.toBeInViewport();
+      await page.screenshot({ path: join(webScreenshots, `live-files-${path || 'root'}.png`) });
+      await page.setViewportSize({ width: 1280, height: 900 });
       await page.getByRole('button', { name: '发送消息', exact: true }).click();
       await expect(page.locator('.message.user')).toContainText(text);
+      await expect(files).toHaveCount(0);
+      const sent = String(frames.find((frame) => frame.type === 'message.send')!.text);
+      expect(sent).toMatch(
+        /^@"[^"]+[\\/]attachments[\\/][^"]+-icon\.png" "[^"]+-package\.json"\n真实/,
+      );
+      expect(sent).toContain(created.id);
+      const shown = page.locator('.message.user .path-chip img');
+      await expect.poll(() => shown.evaluate(loaded)).toBeGreaterThan(0);
+      const address = await shown.evaluate((image: HTMLImageElement) => image.src);
+      expect((await context.request.get(address)).status()).toBe(200);
       await expect(page.locator('.message.assistant strong')).toContainText('离线模拟回复');
       await expect(page.getByRole('button', { name: '停止运行', exact: true })).toHaveCount(0);
       await expect
@@ -193,6 +225,7 @@ for (const path of ['', 'private-access'])
       expect((await context.cookies(entry)).some((entry) => entry.name.startsWith('cc_web_'))).toBe(
         false,
       );
+      expect((await context.request.get(address)).status()).toBe(401);
 
       await page.getByLabel('服务凭据', { exact: true }).fill(token);
       await page.getByRole('button', { name: '登录', exact: true }).click();

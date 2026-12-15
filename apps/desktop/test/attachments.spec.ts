@@ -4,7 +4,8 @@ import { resolve } from 'node:path';
 import { connectionArgs, signInWindow, screenshots } from './helpers.ts';
 
 // Files put in a message show as files where they stand, in the box and in the question sent; the text holds
-// their quoted paths, as before.
+// their quoted paths. The simulated service is reached without the bridge a picture is uploaded by, and so a picture
+// stays on this computer here, as it does with a service that takes none.
 test('Electron: files in a message show as files, and are sent as their paths', async () => {
   test.skip(process.platform !== 'win32', 'Windows desktop test');
   test.slow();
@@ -23,6 +24,9 @@ test('Electron: files in a message show as files, and are sent as their paths', 
       launcher.getByRole('heading', { name: '连接代理服务', exact: true }),
     ).toBeVisible();
     const page = await signInWindow(application);
+    await application.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()[0].setContentSize(1280, 900),
+    );
     const repository = resolve('.');
     const picture = resolve('apps/desktop/electron/icon.png');
     const file = resolve('package.json');

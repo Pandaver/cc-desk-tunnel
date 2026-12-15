@@ -91,6 +91,7 @@ import BrowserPanel from './BrowserPanel.tsx';
 import { browserCalls, browserState, onBrowserState, useBrowser } from './browser.ts';
 import type { BrowserPick } from './browser.ts';
 import { quote } from './attachments.ts';
+import { pathForMessage } from './uploads.ts';
 import { filePlaces, nativeLabels, serverFolders, sessionFolder, sftpPath } from './files.ts';
 import type { FilePlace } from './files.ts';
 import type { ConnectionForm } from './LoginPage.tsx';
@@ -775,8 +776,11 @@ export function App({
         );
         const here = state.devices.find((device) => device.id === state.device?.id) ?? state.device;
         const away = here && selected.device && selected.device.id !== here.id;
-        const file = await window.desktop!.saveImage('image/png', bytes);
-        picture = `${quote(file)}${away ? t('session:composer.fileOn', { name: here.name }) : ''}\n`;
+        const file = await pathForMessage(
+          selected.id,
+          new File([bytes], 'page.png', { type: 'image/png' }),
+        );
+        picture = `${quote(file, away ? t('session:composer.fileOn', { name: here.name }) : '')}\n`;
       } catch {
         // The words alone go.
       }
@@ -3065,6 +3069,7 @@ export function App({
                 queueKey={prefs.shortcuts.enabled ? keyFor(prefs, 'queueSend') : ''}
                 enterQueues={prefs.enterQueues}
                 enqueue={() => void send(draft, true)}
+                fail={setError}
                 queuePanel={queuePanel}
                 send={(text) => {
                   void send(text);

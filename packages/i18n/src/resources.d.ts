@@ -4197,7 +4197,10 @@ export type Resources = {
       toTerminal: '发到终端';
       terminalWaiting: '终端在等确认';
       placeholder: '随心输入…';
-      addFiles: '添加文件：把文件的路径放进消息';
+      addFiles: '添加文件和图片';
+      uploading: '正在上传…';
+      uploadFailed: '“{{name}}”没有传上去，请重试。';
+      uploadTooLarge: '“{{name}}”太大，没有传上去：单个文件不能超过 20 MB。';
       stop: '停止运行';
       continue: '继续';
       send: '发送消息';
@@ -8226,6 +8229,9 @@ export type Messages = {
   'session:composer.terminalWaiting': Record<string, never>;
   'session:composer.placeholder': Record<string, never>;
   'session:composer.addFiles': Record<string, never>;
+  'session:composer.uploading': Record<string, never>;
+  'session:composer.uploadFailed': { name: Value };
+  'session:composer.uploadTooLarge': { name: Value };
   'session:composer.stop': Record<string, never>;
   'session:composer.continue': Record<string, never>;
   'session:composer.send': Record<string, never>;

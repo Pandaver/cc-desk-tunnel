@@ -4,6 +4,7 @@ import {
   ArrowUp,
   Folder,
   Laptop,
+  LoaderCircle,
   GitBranch,
   Play,
   Plus,
@@ -27,6 +28,7 @@ import type {
   Session,
 } from '@cc-desk-tunnel/protocol';
 import { useT } from './i18n.ts';
+import { pathForMessage } from './uploads.ts';
 import { slashCommands } from './commands.ts';
 import ComposerControls from './ComposerControls.tsx';
 import TaskChecklist from './TaskChecklist.tsx';
@@ -97,6 +99,7 @@ export default function Composer({
   openAccount,
   send,
   enqueue,
+  fail,
   queueKey,
   enterQueues,
   queuePanel,
@@ -148,6 +151,8 @@ export default function Composer({
   // Sends the draft, or the text given instead of it.
   send: (text?: string) => void;
   enqueue: () => void;
+  // Says why a file did not get into the message.
+  fail: (reason: string) => void;
   queueKey: string;
   // While a run goes on, Enter and the send button queue the draft, and the queue key and a hold send it at once.
   enterQueues: boolean;
@@ -168,10 +173,17 @@ export default function Composer({
   const t = useT();
   const input = useRef<MessageInputHandle>(null);
   const running = !!session.activeRun && session.activeRun.surface !== 'terminal';
+  // A message waits for the files being uploaded for it.
+  const [uploading, setUploading] = useState(false);
+  const sendNow = () => {
+    if (!uploading) send();
+  };
+  const queueIt = () => {
+    if (!uploading) enqueue();
+  };
   // While a run goes on, Enter and a click send one way and the queue key and a hold the other.
-  const sendNow = () => send();
-  const first = running && enterQueues ? enqueue : sendNow;
-  const second = running && enterQueues ? sendNow : enqueue;
+  const first = running && enterQueues ? queueIt : sendNow;
+  const second = running && enterQueues ? sendNow : queueIt;
   const [holding, setHolding] = useState(false);
   const holdTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   // A press that was held is no click, whether it counted or not.
@@ -316,35 +328,29 @@ export default function Composer({
     setSlashOpen(false);
     input.current?.focus();
   }
-  // A file reaches Claude as its Windows path in the message, where it was put: Claude reads it through the
-  // execution channel, the same way it reads the project. The box shows it as the file (see MessageInput). For a
-  // session on another computer, or on the service, the path says which computer it is on: Claude reaches it there
-  // by its name, as it reaches any of the user's computers that is online.
-  function attach(paths: string[]) {
-    if (!paths.length) return;
-    const away = here && session.device && session.device.id !== here.id;
-    input.current?.insert(paths, away ? t('session:composer.fileOn', { name: here.name }) : '');
-  }
   const shown = useRef(session.id);
   shown.current = session.id;
-  // Files copied in Explorer have a path. A picture that is only on the clipboard (a screenshot, an image
-  // copied from a page) has none: the client saves it on this computer and its path is attached like any other.
-  async function paste(files: File[]) {
-    const pasted = session.id;
+  const picker = useRef<HTMLInputElement>(null);
+  // A file goes by its path in the message: on the service, once uploaded, or where it is on this computer (see
+  // uploads.ts). Claude reads the latter through the execution channel, the same way it reads the project. The box shows
+  // it as the file (see MessageInput). For a session on another computer, or on the service, such a path says which
+  // computer it is on: Claude reaches it there by its name, as it reaches any of the user's computers that is online.
+  async function attach(files: (File | string)[]) {
+    if (!files.length || uploading) return;
+    const target = session.id;
+    const away = here && session.device && session.device.id !== here.id;
     const found: string[] = [];
-    for (const file of files) {
-      const path = window.desktop!.pathForFile(file);
-      if (path) found.push(path);
-      else if (file.type.startsWith('image/'))
-        try {
-          found.push(
-            await window.desktop!.saveImage(file.type, new Uint8Array(await file.arrayBuffer())),
-          );
-        } catch {
-          // A picture that could not be saved is left out; the rest is still attached.
-        }
-    }
-    if (shown.current === pasted) attach(found);
+    setUploading(true);
+    for (const file of files)
+      try {
+        found.push(await pathForMessage(target, file));
+      } catch (error) {
+        // One that could not be attached is left out; the rest still is.
+        fail(error instanceof Error ? error.message : t('common:failed'));
+      }
+    setUploading(false);
+    if (found.length && shown.current === target)
+      input.current?.insert(found, away ? t('session:composer.fileOn', { name: here.name }) : '');
   }
   return (
     <div className="composer-area">
@@ -436,17 +442,16 @@ export default function Composer({
           first();
         }}
         onDragOver={(event) => {
-          if (!window.desktop || inputDisabled || !event.dataTransfer.types.includes('Files'))
-            return;
+          if (inputDisabled || !event.dataTransfer.types.includes('Files')) return;
           event.preventDefault();
           setDropping(true);
         }}
         onDragLeave={() => setDropping(false)}
         onDrop={(event) => {
           setDropping(false);
-          if (!window.desktop || inputDisabled || !event.dataTransfer.files.length) return;
+          if (inputDisabled || !event.dataTransfer.files.length) return;
           event.preventDefault();
-          void paste([...event.dataTransfer.files]);
+          void attach([...event.dataTransfer.files]);
         }}
       >
         <MessageInput
@@ -468,16 +473,16 @@ export default function Composer({
           }}
           onPaste={(event) => {
             // Pasted text is left to the browser, also when a program put a picture of it beside the text.
-            if (!window.desktop || !event.clipboardData.files.length) return;
+            if (!event.clipboardData.files.length) return;
             const files = [...event.clipboardData.files];
             const text = event.clipboardData.getData('text/plain');
             const usable = files.filter(
               (file) =>
-                window.desktop!.pathForFile(file) || (!text && file.type.startsWith('image/')),
+                window.desktop?.pathForFile(file) || (!text && file.type.startsWith('image/')),
             );
             if (!usable.length) return;
             event.preventDefault();
-            void paste(usable);
+            void attach(usable);
           }}
           onKeyDown={(event) => {
             if (queueKey && comboOf(event) === queueKey && !event.nativeEvent.isComposing) {
@@ -511,15 +516,30 @@ export default function Composer({
           }}
         />
         <div className="composer-toolbar" ref={toolbar}>
-          {window.desktop && (
-            <IconButton
-              title={t('session:composer.addFiles')}
-              className="attach-button"
-              disabled={inputDisabled}
-              onClick={() => void window.desktop!.chooseFiles().then(attach)}
-            >
-              <Plus />
-            </IconButton>
+          <IconButton
+            title={t(uploading ? 'session:composer.uploading' : 'session:composer.addFiles')}
+            className="attach-button"
+            disabled={inputDisabled || uploading}
+            onClick={() =>
+              window.desktop
+                ? void window.desktop.chooseFiles().then(attach)
+                : picker.current?.click()
+            }
+          >
+            {uploading ? <LoaderCircle className="spinning" /> : <Plus />}
+          </IconButton>
+          {!window.desktop && (
+            <input
+              ref={picker}
+              type="file"
+              multiple
+              hidden
+              onChange={(event) => {
+                void attach([...(event.target.files ?? [])]);
+                // The same file may be chosen again.
+                event.target.value = '';
+              }}
+            />
           )}
           {!native ? (
             <label className="scenario-label">
@@ -600,7 +620,7 @@ export default function Composer({
                         })
                       : t('session:composer.send')
                 }
-                disabled={!draft.trim() || tooLong || inputDisabled}
+                disabled={!draft.trim() || tooLong || inputDisabled || uploading}
                 {...(running && {
                   onPointerDown: (event) => event.button === 0 && press(),
                   onPointerUp: release,
