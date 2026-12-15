@@ -592,3 +592,40 @@ test('activity cannot revive an idle-expired or absolutely expired browser sessi
     );
   }
 });
+
+test('files are uploaded and shown to a signed-in desktop or browser of this origin only', async (t) => {
+  const f = await fixture(t);
+  const desktop = await f.desktop();
+  await desktop.request({ type: 'web.settings.update', values: { enabled: true } });
+  const created = await desktop.request({
+    type: 'session.create',
+    projectPath: 'C:\\work',
+    title: 'files',
+  });
+  const query = (name: string) =>
+    '?' + new URLSearchParams({ session: created.sessionId!, name }).toString();
+  const body = Buffer.from('89504e470d0a1a0a', 'hex');
+  const post = async (entry: string, headers: Record<string, string>) =>
+    fetch(f.url + entry + query('a.png'), { method: 'POST', headers, body });
+  const { cookie } = await f.login();
+  assert.equal((await post('/api/attachments', { Origin: f.url })).status, 401);
+  assert.equal((await post('/api/attachments', { Cookie: cookie })).status, 403);
+  assert.equal(
+    (await post('/api/attachments', { Cookie: cookie, Origin: 'https://elsewhere.test' })).status,
+    403,
+  );
+  assert.equal((await post('/client/attachments', {})).status, 401);
+  assert.equal((await post('/client/attachments', { Cookie: cookie, Origin: f.url })).status, 401);
+  for (const [entry, headers] of [
+    ['/api/attachments', { Cookie: cookie, Origin: f.url }],
+    ['/client/attachments', { Authorization: `Bearer ${token}` }],
+  ] as [string, Record<string, string>][]) {
+    const sent = await post(entry, headers);
+    assert.equal(sent.status, 200);
+    const name = ((await sent.json()) as { path: string }).path.split(/[\\/]/).at(-1)!;
+    const shown = await fetch(f.url + entry + query(name), { headers });
+    assert.equal(shown.headers.get('content-type'), 'image/png');
+    assert.deepEqual(Buffer.from(await shown.arrayBuffer()), body);
+    assert.equal((await fetch(f.url + entry + query(name))).status, 401);
+  }
+});

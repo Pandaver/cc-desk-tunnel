@@ -18,6 +18,7 @@ export * from './tasks.ts';
 export * from './pictures.ts';
 export * from './hosts.ts';
 export * from './remote.ts';
+export * from './attachments.ts';
 
 export const PROTOCOL_VERSION = 36;
 // The release each protocol version began with, from 0.2.4 on: a client newer than its service signs in with

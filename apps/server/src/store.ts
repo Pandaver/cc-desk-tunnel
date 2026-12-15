@@ -678,6 +678,9 @@ export class SessionStore {
     }
     return entry;
   }
+  has(sessionId: string) {
+    return !!this.database.prepare('SELECT 1 FROM sessions WHERE id = ?').get(sessionId);
+  }
   // The caller gets its own copy: what it changes counts once it is saved.
   get(sessionId: string): StoredSession {
     const entry = this.entry(sessionId);

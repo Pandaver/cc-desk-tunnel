@@ -70,6 +70,8 @@ export type WebAccessOptions = {
   reverseProxy?: boolean;
   host?: string;
   now?: () => number;
+  // Answers the requests of a signed-in browser for the files of messages (see attachments.ts).
+  attachments?: (request: IncomingMessage, response: ServerResponse) => Promise<void>;
 };
 // Who sends a command: an authenticated desktop, or the browser login `sessionId`.
 export type WebContext = { desktop: boolean; address: string; sessionId?: string; origin?: string };
@@ -593,7 +595,7 @@ export class WebAccess {
     if (!reading) return this.empty(response, 404);
     return this.file(route, request, response);
   }
-  private api(route: string, request: IncomingMessage, response: ServerResponse) {
+  private async api(route: string, request: IncomingMessage, response: ServerResponse) {
     if (!this.trusted(request, request.method !== 'GET')) return this.empty(response, 403);
     if (route === '/api/session' && request.method === 'GET')
       return this.json(response, 200, this.loginState(request, this.cookieSession(request)));
@@ -604,6 +606,11 @@ export class WebAccess {
       return this.json(response, 200, { authenticated: false });
     }
     if (route === '/api/login' && request.method === 'POST') return this.login(request, response);
+    if (route === '/api/attachments' && this.options.attachments) {
+      if (!this.cookieSession(request)) return this.empty(response, 401);
+      await this.options.attachments(request, response);
+      return true;
+    }
     return this.empty(response, 404);
   }
   private async login(request: IncomingMessage, response: ServerResponse) {

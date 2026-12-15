@@ -3,7 +3,7 @@ import { createReadStream, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { IncomingMessage, RequestListener } from 'node:http';
+import type { IncomingMessage, RequestListener, ServerResponse } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { createServer as createHttpsServer } from 'node:https';
 import { WebSocket, WebSocketServer, createWebSocketStream } from 'ws';
@@ -85,6 +85,7 @@ import {
 } from './claude.ts';
 import type { ClaudeOptions, ClaudeRun, PlanDecision, Unanswered } from './claude.ts';
 import { Countdowns } from './approval-countdown.ts';
+import { Attachments } from './attachments.ts';
 import { autoModeRules } from './auto-mode.ts';
 import { ClientReleases } from './client-release.ts';
 import { phrase, type Words } from '@cc-desk-tunnel/i18n';
@@ -489,6 +490,7 @@ export function createProxyServer(options: ServerOptions) {
   const chatClaude = () =>
     withCredential({ ...options.claude!, executable: versions!.executable('chat') });
   const throttle = new Throttle();
+  const attachments = new Attachments(options.dataDir, (id) => store.has(id));
   const web = new WebAccess({
     database: store.database,
     token: options.token,
@@ -497,6 +499,7 @@ export function createProxyServer(options: ServerOptions) {
     tls: options.tls,
     reverseProxy: options.reverseProxy,
     host: options.host ?? '127.0.0.1',
+    attachments: (request, response) => attachments.handle(request, response),
   });
   // The service's own computer. Clients name it by its ID, in their language; the name is for the record.
   const serverDevice: Device = { id: web.serverDeviceId, name: 'server', platform: 'linux' };
@@ -515,20 +518,35 @@ export function createProxyServer(options: ServerOptions) {
     );
   }
 
+  // The same secret as the WebSocket: only a signed-in client fetches the installer or uploads a file.
+  function admitted(request: IncomingMessage, response: ServerResponse) {
+    const address = addressOf(request);
+    if (throttle.blocked(address)) {
+      response.writeHead(429, { 'Retry-After': throttle.blocked(address) }).end();
+      return false;
+    }
+    if (authorized(request.headers.authorization?.replace(/^Bearer /, '') ?? '')) return true;
+    refuse(address);
+    response.writeHead(401).end();
+    return false;
+  }
+  function answer(work: Promise<void>, response: ServerResponse) {
+    work.catch(() => {
+      if (response.headersSent) response.destroy();
+      else response.writeHead(500).end();
+    });
+  }
+
   const handler: RequestListener = (request, response) => {
     if (request.method === 'GET' && request.url === '/health') {
       response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
       response.end(JSON.stringify({ status: 'ok', protocolVersion: PROTOCOL_VERSION, adapter }));
+    } else if (request.url?.split('?')[0] === '/client/attachments') {
+      if (admitted(request, response)) answer(attachments.handle(request, response), response);
     } else if (request.method === 'GET' && request.url === '/client/installer') {
-      // The same secret as the WebSocket: only a signed-in client can fetch the installer.
       const release = releases.current;
-      const address = addressOf(request);
-      if (throttle.blocked(address)) {
-        response.writeHead(429, { 'Retry-After': throttle.blocked(address) }).end();
-      } else if (!authorized(request.headers.authorization?.replace(/^Bearer /, '') ?? '')) {
-        refuse(address);
-        response.writeHead(401).end();
-      } else if (!release) {
+      if (!admitted(request, response)) return;
+      if (!release) {
         response.writeHead(404).end();
       } else {
         response.writeHead(200, {
@@ -541,15 +559,12 @@ export function createProxyServer(options: ServerOptions) {
           .pipe(response);
       }
     } else {
-      void web
-        .handle(request, response)
-        .then((handled) => {
+      answer(
+        web.handle(request, response).then((handled) => {
           if (!handled) response.writeHead(404).end();
-        })
-        .catch(() => {
-          if (response.headersSent) response.destroy();
-          else response.writeHead(500).end();
-        });
+        }),
+        response,
+      );
     }
   };
   const server = options.tls
@@ -1861,6 +1876,7 @@ export function createProxyServer(options: ServerOptions) {
         });
         broadcast({ type: 'session.deleted', sessionId: command.sessionId });
         for (const other of peers) other.subscriptions.delete(command.sessionId);
+        await attachments.remove(command.sessionId);
       } else {
         broadcast({
           type: 'session.updated',
