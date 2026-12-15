@@ -321,7 +321,7 @@
           "**Talk while it works**: send a message while Claude is busy and it joins the turn under way, to steer or add something.",
           "**Stop and continue**: stop the turn at the bottom right of the input box. After stopping or a dropped connection, click “Continue” to carry on without writing anything more.",
           "**The command menu**: type `/` or `\\` for compacting the context, and for Claude Code’s commands and skills.",
-          "**Give it files and screenshots**: click +, or drag them in or paste them. The message holds the file’s path on your computer, and Claude reads it there; nothing is uploaded. For a session on another computer, the path says which computer it is on, and Claude reads it there while that computer is online.",
+          "**Give it files and screenshots**: click +, or drag them in or paste them, in a browser or on a phone too, up to 20 MB each. Pictures are uploaded to the service, and Claude sees them right away. Other files are not uploaded from the desktop client: the message holds the file’s path on your computer, and Claude reads it there. From a browser or phone they are uploaded to the service. Uploaded files are deleted with the session. For a session on another computer, the path says which computer it is on, and Claude reads it there while that computer is online.",
           "**A plan first for big changes**: switch to [Plan mode](#approval). It writes a plan, and once you have edited and approved it, it gets to work.",
           "**Model and effort**: switch them below the input box; they apply to this session only."
         ],
